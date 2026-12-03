@@ -9,3 +9,7 @@ export const CreateReviewValidator = z.object({
 export const ReplyReviewValidator = z.object({
   reply: z.string().min(2, "Reply cannot be empty"),
 });
+
+export const ToggleReviewVisibilityValidator = z.object({
+  isActive: z.boolean().optional(),
+});

@@ -522,11 +522,12 @@ enum MessageSender {
 }
 
 model Review {
-  id      String       @id @default(uuid())
-  rating  Int
-  comment String       @db.Text
-  reply   String?      @db.Text
-  status  ReviewStatus @default(UNREPLIED)
+  id       String       @id @default(uuid())
+  rating   Int
+  comment  String       @db.Text
+  reply    String?      @db.Text
+  status   ReviewStatus @default(UNREPLIED)
+  isActive Boolean      @default(true)
 
   userId String
   user   User   @relation(fields: [userId], references: [id])
@@ -539,6 +540,7 @@ model Review {
 
   @@index([productId])
   @@index([userId])
+  @@index([isActive])
 }
 
 enum ReviewStatus {

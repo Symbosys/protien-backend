@@ -2,9 +2,34 @@ import type { Prisma } from "../../../../generated/prisma/index.js";
 import prisma from "../../../config/prisma.js";
 import { asyncHandler } from "../../../middleware/error.middleware.js";
 import { ErrorResponse, SuccessResponse } from "../../../utils/response.utils.js";
-import { CreateReviewValidator, ReplyReviewValidator } from "../validator/review.validator.js";
+import {
+  CreateReviewValidator,
+  ReplyReviewValidator,
+  ToggleReviewVisibilityValidator,
+} from "../validator/review.validator.js";
 
 import type { AuthenticatedRequest } from "../../../middleware/auth.middleware.js";
+
+const recalculateProductRating = async (productId: string) => {
+  const productReviews = await prisma.review.findMany({
+    where: { productId, isActive: true },
+    select: { rating: true },
+  });
+
+  const numReviews = productReviews.length;
+  const avgRating =
+    numReviews > 0
+      ? productReviews.reduce((acc, r) => acc + r.rating, 0) / numReviews
+      : 0;
+
+  await prisma.product.update({
+    where: { id: productId },
+    data: {
+      rating: avgRating,
+      numReviews,
+    },
+  });
+};
 
 export const getAllReviews = asyncHandler<AuthenticatedRequest>(async (req, res, next) => {
   const page = Number(req.query.page) || 1;
@@ -12,10 +37,20 @@ export const getAllReviews = asyncHandler<AuthenticatedRequest>(async (req, res,
   const search = String(req.query.search || "");
   const rating = req.query.rating ? Number(req.query.rating) : undefined;
   const status = req.query.status as "REPLIED" | "UNREPLIED" | undefined;
+  const includeHidden = req.query.includeHidden === "true";
+  const isActiveParam = req.query.isActive;
   
   const skip = (page - 1) * limit;
 
   const where: Prisma.ReviewWhereInput = {};
+
+  if (isActiveParam === "true") {
+    where.isActive = true;
+  } else if (isActiveParam === "false") {
+    where.isActive = false;
+  } else if (!includeHidden) {
+    where.isActive = true;
+  }
 
   if (search) {
     where.OR = [
@@ -68,6 +103,7 @@ export const getAllReviews = asyncHandler<AuthenticatedRequest>(async (req, res,
     date: r.createdAt.toISOString(),
     reply: r.reply,
     status: r.status,
+    isActive: r.isActive,
   }));
 
   return SuccessResponse(res, "Reviews fetched successfully", {
@@ -110,20 +146,7 @@ export const createReview = asyncHandler<AuthenticatedRequest>(async (req, res, 
   });
 
   // Update product average rating
-  const productReviews = await prisma.review.findMany({
-    where: { productId: validData.productId },
-    select: { rating: true }
-  });
-  
-  const avgRating = productReviews.reduce((acc, r) => acc + r.rating, 0) / productReviews.length;
-
-  await prisma.product.update({
-    where: { id: validData.productId },
-    data: {
-      rating: avgRating,
-      numReviews: productReviews.length
-    }
-  });
+  await recalculateProductRating(validData.productId);
 
   return SuccessResponse(res, "Review submitted successfully", review, 201);
 });
@@ -149,4 +172,36 @@ export const replyToReview = asyncHandler<AuthenticatedRequest>(async (req, res,
   });
 
   return SuccessResponse(res, "Reply posted successfully", updatedReview, 200);
+});
+
+export const toggleReviewVisibility = asyncHandler<AuthenticatedRequest>(async (req, res, next) => {
+  const validData = ToggleReviewVisibilityValidator.parse(req.body ?? {});
+  const id = req.params.id;
+
+  const review = await prisma.review.findUnique({
+    where: { id },
+  });
+
+  if (!review) {
+    return next(new ErrorResponse("Review not found", 404));
+  }
+
+  const nextIsActive =
+    typeof validData.isActive === "boolean" ? validData.isActive : !review.isActive;
+
+  const updatedReview = await prisma.review.update({
+    where: { id },
+    data: {
+      isActive: nextIsActive,
+    },
+  });
+
+  await recalculateProductRating(review.productId);
+
+  return SuccessResponse(
+    res,
+    `Review ${nextIsActive ? "shown" : "hidden"} successfully`,
+    updatedReview,
+    200
+  );
 });

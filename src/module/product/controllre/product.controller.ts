@@ -394,6 +394,9 @@ export const getProductById = asyncHandler(async (req, res, next) => {
         },
       },
       reviews: {
+        where: {
+          isActive: true,
+        },
         include: {
           user: {
             select: {
