@@ -1,7 +1,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "eccomerce-api",
+  "name": "fuelandnutrients",
   "main": "./src/index.ts",
   "compatibility_date": "2026-12-15",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true
 }
