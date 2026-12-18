@@ -11,13 +11,19 @@ const createPrismaClient = () => {
       user: process.env.DATABASE_USER,
       password: process.env.DATABASE_PASSWORD,
       database: process.env.DATABASE_NAME,
-      connectionLimit: 1,
+      connectionLimit: 5,
     },
     {
       useTextProtocol: true,
     }
   );
-  return new PrismaClient({ adapter });
+  return new PrismaClient({
+    adapter,
+    transactionOptions: {
+      maxWait: 15000,
+      timeout: 20000,
+    },
+  });
 };
 
 const prismaStorage = new AsyncLocalStorage<PrismaClient>();
