@@ -1,6 +1,5 @@
 import express from "express";
 import errorMiddleware from "./middleware/error.middleware.js";
-import { prismaRequestMiddleware } from "./config/prisma.js";
 import userrouter from "./module/user/routes/auth.routes.js";
 import catogaryrouter from "./module/category/routes/category.routes.js";
 import subcategoryrouter from "./module/sub-category/routes/subcategory.routes.js";
@@ -60,8 +59,6 @@ app.use(express.urlencoded({ limit: "50mb", extended: true }));
 app.get("/", (req, res) => {
   res.send("Hello Worlds!"); // Added a proper response
 });
-
-app.use(prismaRequestMiddleware);
 
 app.use("/api/user", userrouter);
 app.use("/api/catogary", catogaryrouter);
